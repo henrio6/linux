@@ -35,6 +35,7 @@ properties:
       - samsung,exynos7885-cmu-core
       - samsung,exynos7885-cmu-fsys
       - samsung,exynos7885-cmu-peri
+      - samsung,exynos7885-cmu-apm
 
   clocks:
     minItems: 1
@@ -148,6 +149,24 @@ allOf:
             - const: dout_peri_usi0
             - const: dout_peri_usi1
             - const: dout_peri_usi2
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: samsung,exynos7885-cmu-apm
+
+    then:
+      properties:
+        clocks:
+          items:
+            - description: External reference clock (26 MHz)
+            - description: CMU_APM bus clock (from CMU_TOP)
+
+        clock-names:
+          items:
+            - const: oscclk
+            - const: dout_apm_bus
 
 required:
   - compatible
