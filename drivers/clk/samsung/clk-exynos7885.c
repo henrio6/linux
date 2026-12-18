@@ -16,9 +16,10 @@
 #include "clk-exynos-arm64.h"
 
 /* NOTE: Must be equal to the last clock ID increased by one */
-#define CLKS_NR_TOP			(CLK_MOUT_SHARED1_PLL + 1)
+#define CLKS_NR_TOP			(CLK_GOUT_APM_BUS + 1)
 #define CLKS_NR_CORE			(CLK_GOUT_TREX_P_CORE_PCLK_P_CORE + 1)
 #define CLKS_NR_PERI			(CLK_GOUT_WDT1_PCLK + 1)
+#define CLKS_NR_APM			(CLK_GOUT_SPEEDY_APM_PCLK + 1)
 #define CLKS_NR_FSYS			(CLK_FSYS_USB30DRD_REF_CLK + 1)
 
 /* ---- CMU_TOP ------------------------------------------------------------- */
@@ -28,6 +29,7 @@
 #define PLL_LOCKTIME_PLL_SHARED1		0x0004
 #define PLL_CON0_PLL_SHARED0			0x0100
 #define PLL_CON0_PLL_SHARED1			0x0120
+#define CLK_CON_MUX_MUX_CLKCMU_APM_BUS		0x1000
 #define CLK_CON_MUX_MUX_CLKCMU_CORE_BUS		0x1014
 #define CLK_CON_MUX_MUX_CLKCMU_CORE_CCI		0x1018
 #define CLK_CON_MUX_MUX_CLKCMU_CORE_G3D		0x101c
@@ -45,6 +47,7 @@
 #define CLK_CON_MUX_MUX_CLKCMU_PERI_USI0	0x1070
 #define CLK_CON_MUX_MUX_CLKCMU_PERI_USI1	0x1074
 #define CLK_CON_MUX_MUX_CLKCMU_PERI_USI2	0x1078
+#define CLK_CON_DIV_CLKCMU_APM_BUS		0x1808
 #define CLK_CON_DIV_CLKCMU_CORE_BUS		0x181c
 #define CLK_CON_DIV_CLKCMU_CORE_CCI		0x1820
 #define CLK_CON_DIV_CLKCMU_CORE_G3D		0x1824
@@ -70,6 +73,7 @@
 #define CLK_CON_DIV_PLL_SHARED1_DIV3		0x18b0
 #define CLK_CON_DIV_PLL_SHARED1_DIV4		0x18b4
 #define CLK_CON_GAT_GATE_CLKCMUC_PERI_UART1	0x2004
+#define CLK_CON_GAT_GATE_CLKCMU_APM_BUS		0x2008
 #define CLK_CON_GAT_GATE_CLKCMU_CORE_BUS	0x201c
 #define CLK_CON_GAT_GATE_CLKCMU_CORE_CCI	0x2020
 #define CLK_CON_GAT_GATE_CLKCMU_CORE_G3D	0x2024
@@ -92,6 +96,7 @@ static const unsigned long top_clk_regs[] __initconst = {
 	PLL_LOCKTIME_PLL_SHARED1,
 	PLL_CON0_PLL_SHARED0,
 	PLL_CON0_PLL_SHARED1,
+	CLK_CON_MUX_MUX_CLKCMU_APM_BUS,
 	CLK_CON_MUX_MUX_CLKCMU_CORE_BUS,
 	CLK_CON_MUX_MUX_CLKCMU_CORE_CCI,
 	CLK_CON_MUX_MUX_CLKCMU_CORE_G3D,
@@ -109,6 +114,7 @@ static const unsigned long top_clk_regs[] __initconst = {
 	CLK_CON_MUX_MUX_CLKCMU_PERI_USI0,
 	CLK_CON_MUX_MUX_CLKCMU_PERI_USI1,
 	CLK_CON_MUX_MUX_CLKCMU_PERI_USI2,
+	CLK_CON_DIV_CLKCMU_APM_BUS,
 	CLK_CON_DIV_CLKCMU_CORE_BUS,
 	CLK_CON_DIV_CLKCMU_CORE_CCI,
 	CLK_CON_DIV_CLKCMU_CORE_G3D,
@@ -134,6 +140,7 @@ static const unsigned long top_clk_regs[] __initconst = {
 	CLK_CON_DIV_PLL_SHARED1_DIV3,
 	CLK_CON_DIV_PLL_SHARED1_DIV4,
 	CLK_CON_GAT_GATE_CLKCMUC_PERI_UART1,
+	CLK_CON_GAT_GATE_CLKCMU_APM_BUS,
 	CLK_CON_GAT_GATE_CLKCMU_CORE_BUS,
 	CLK_CON_GAT_GATE_CLKCMU_CORE_CCI,
 	CLK_CON_GAT_GATE_CLKCMU_CORE_G3D,
@@ -184,6 +191,9 @@ PNAME(mout_peri_usi0_p)		= { "oscclk", "dout_shared0_div4" };
 PNAME(mout_peri_usi1_p)		= { "oscclk", "dout_shared0_div4" };
 PNAME(mout_peri_usi2_p)		= { "oscclk", "dout_shared0_div4" };
 
+/* List of parent clocks for Muxes in CMU_TOP: for CMU_APM */
+PNAME(mout_apm_bus_p)		= { "dout_shared0_div4", "dout_shared1_div4" };
+
 /* List of parent clocks for Muxes in CMU_TOP: for CMU_FSYS */
 PNAME(mout_fsys_bus_p)		= { "dout_shared0_div2", "dout_shared1_div2" };
 PNAME(mout_fsys_mmc_card_p)	= { "dout_shared0_div2", "dout_shared1_div2" };
@@ -225,6 +235,10 @@ static const struct samsung_mux_clock top_mux_clks[] __initconst = {
 	    CLK_CON_MUX_MUX_CLKCMU_PERI_USI1, 0, 1),
 	MUX(CLK_MOUT_PERI_USI2, "mout_peri_usi2", mout_peri_usi2_p,
 	    CLK_CON_MUX_MUX_CLKCMU_PERI_USI2, 0, 1),
+
+	/* APM */
+	MUX(CLK_MOUT_APM_BUS, "mout_apm_bus", mout_apm_bus_p,
+	    CLK_CON_MUX_MUX_CLKCMU_APM_BUS, 0, 1),
 
 	/* FSYS */
 	MUX(CLK_MOUT_FSYS_BUS, "mout_fsys_bus", mout_fsys_bus_p,
@@ -284,6 +298,10 @@ static const struct samsung_div_clock top_div_clks[] __initconst = {
 	DIV(CLK_DOUT_PERI_USI2, "dout_peri_usi2", "gout_peri_usi2",
 	    CLK_CON_DIV_CLKCMU_PERI_USI2, 0, 4),
 
+	/* APM */
+	DIV(CLK_DOUT_APM_BUS, "dout_apm_bus", "gout_apm_bus",
+	    CLK_CON_DIV_CLKCMU_APM_BUS, 0, 2),
+
 	/* FSYS */
 	DIV(CLK_DOUT_FSYS_BUS, "dout_fsys_bus", "gout_fsys_bus",
 	    CLK_CON_DIV_CLKCMU_FSYS_BUS, 0, 4),
@@ -325,6 +343,10 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
 	     CLK_CON_GAT_GATE_CLKCMU_PERI_USI1, 21, 0, 0),
 	GATE(CLK_GOUT_PERI_USI2, "gout_peri_usi2", "mout_peri_usi2",
 	     CLK_CON_GAT_GATE_CLKCMU_PERI_USI2, 21, 0, 0),
+
+	/* APM */
+	GATE(CLK_GOUT_APM_BUS, "gout_apm_bus", "mout_apm_bus",
+	     CLK_CON_GAT_GATE_CLKCMU_APM_BUS, 21, 0, 0),
 
 	/* FSYS */
 	GATE(CLK_GOUT_FSYS_BUS, "gout_fsys_bus", "mout_fsys_bus",
@@ -582,6 +604,78 @@ static void __init exynos7885_cmu_peri_init(struct device_node *np)
 CLK_OF_DECLARE(exynos7885_cmu_peri, "samsung,exynos7885-cmu-peri",
 	       exynos7885_cmu_peri_init);
 
+/* ---- CMU_APM ------------------------------------------------------------- */
+
+/* Register Offset definitions for CMU_APM (0x11c00000) */
+#define PLL_CON0_MUX_CLKCMU_APM_BUS_USER		0x0100
+#define CLK_CON_DIV_DIV_CLK_APM_I2C			0x1800
+#define CLK_CON_GAT_GOUT_APM_APBIF_RTC_PCLK		0x2014
+#define CLK_CON_GAT_GOUT_APM_APBIF_TOP_RTC_PCLK		0x2018
+#define CLK_CON_GAT_GOUT_APM_I2C_PCLK			0x2030
+#define CLK_CON_GAT_GOUT_APM_IP_BATCHER_AP_I_PCLK	0x2034
+#define CLK_CON_GAT_GOUT_APM_LHM_AXI_P_ALIVE_I_CLK	0x203c
+#define CLK_CON_GAT_GOUT_APM_LHS_AXI_D_ALIVE_I_CLK	0x2040
+#define CLK_CON_GAT_GOUT_APM_MAILBOX_APM_AP_PCLK	0x2044
+#define CLK_CON_GAT_GOUT_APM_SPEEDY_APM_PCLK		0x2064
+
+static const unsigned long apm_clk_regs[] __initconst = {
+	PLL_CON0_MUX_CLKCMU_APM_BUS_USER,
+	CLK_CON_DIV_DIV_CLK_APM_I2C,
+	CLK_CON_GAT_GOUT_APM_APBIF_RTC_PCLK,
+	CLK_CON_GAT_GOUT_APM_APBIF_TOP_RTC_PCLK,
+	CLK_CON_GAT_GOUT_APM_I2C_PCLK,
+	CLK_CON_GAT_GOUT_APM_IP_BATCHER_AP_I_PCLK,
+	CLK_CON_GAT_GOUT_APM_LHM_AXI_P_ALIVE_I_CLK,
+	CLK_CON_GAT_GOUT_APM_LHS_AXI_D_ALIVE_I_CLK,
+	CLK_CON_GAT_GOUT_APM_MAILBOX_APM_AP_PCLK,
+	CLK_CON_GAT_GOUT_APM_SPEEDY_APM_PCLK,
+};
+
+/* List of parent clocks for Muxes in CMU_APM */
+PNAME(mout_apm_bus_user_p)		= { "oscclk", "dout_apm_bus" };
+
+static const struct samsung_mux_clock apm_mux_clks[] __initconst = {
+	MUX(CLK_MOUT_APM_BUS_USER, "mout_apm_bus_user", mout_apm_bus_user_p,
+	    PLL_CON0_MUX_CLKCMU_APM_BUS_USER, 4, 1),
+};
+
+static const struct samsung_div_clock apm_div_clks[] __initconst = {
+	DIV(CLK_DOUT_APM_I2C, "dout_apm_i2c", "mout_apm_bus_user",
+	    CLK_CON_DIV_DIV_CLK_APM_I2C, 0, 3),
+};
+
+static const struct samsung_gate_clock apm_gate_clks[] __initconst = {
+	GATE(CLK_GOUT_RTC_PCLK, "gout_rtc_pclk", "mout_apm_bus_user",
+	     CLK_CON_GAT_GOUT_APM_APBIF_RTC_PCLK, 21, CLK_IS_CRITICAL, 0),
+	GATE(CLK_GOUT_TOP_RTC_PCLK, "gout_top_rtc_pclk", "mout_apm_bus_user",
+	     CLK_CON_GAT_GOUT_APM_APBIF_TOP_RTC_PCLK, 21, 0, 0),
+	GATE(CLK_GOUT_APM_I2C_PCLK, "gout_apm_i2c_pclk", "dout_apm_i2c",
+	     CLK_CON_GAT_GOUT_APM_I2C_PCLK, 21, CLK_IS_CRITICAL, 0),
+	GATE(CLK_GOUT_IP_BATCHER_PCLK, "gout_ip_batcher_pclk", "mout_apm_bus_user",
+	     CLK_CON_GAT_GOUT_APM_IP_BATCHER_AP_I_PCLK, 21, 0, 0),
+	GATE(CLK_GOUT_LHM_P, "gout_lhm_p", "mout_apm_bus_user",
+	     CLK_CON_GAT_GOUT_APM_LHM_AXI_P_ALIVE_I_CLK, 21, CLK_IS_CRITICAL, 0),
+	GATE(CLK_GOUT_LHS_D, "gout_lhs_d", "mout_apm_bus_user",
+	     CLK_CON_GAT_GOUT_APM_LHS_AXI_D_ALIVE_I_CLK, 21, 0, 0),
+	GATE(CLK_GOUT_MAILBOX_APM_AP_PCLK, "gout_mailbox_apm_ap_pclk", "mout_apm_bus_user",
+	     CLK_CON_GAT_GOUT_APM_MAILBOX_APM_AP_PCLK, 21, 0, 0),
+	GATE(CLK_GOUT_SPEEDY_APM_PCLK, "gout_speedy_apm_pclk", "mout_apm_bus_user",
+	     CLK_CON_GAT_GOUT_APM_SPEEDY_APM_PCLK, 21, 0, 0),
+};
+
+static const struct samsung_cmu_info apm_cmu_info __initconst = {
+	.mux_clks		= apm_mux_clks,
+	.nr_mux_clks		= ARRAY_SIZE(apm_mux_clks),
+	.div_clks		= apm_div_clks,
+	.nr_div_clks		= ARRAY_SIZE(apm_div_clks),
+	.gate_clks		= apm_gate_clks,
+	.nr_gate_clks		= ARRAY_SIZE(apm_gate_clks),
+	.nr_clk_ids		= CLKS_NR_APM,
+	.clk_regs		= apm_clk_regs,
+	.nr_clk_regs		= ARRAY_SIZE(apm_clk_regs),
+	.clk_name		= "dout_apm_bus",
+};
+
 /* ---- CMU_CORE ------------------------------------------------------------ */
 
 /* Register Offset definitions for CMU_CORE (0x12000000) */
@@ -827,6 +921,9 @@ static const struct of_device_id exynos7885_cmu_of_match[] = {
 	}, {
 		.compatible = "samsung,exynos7885-cmu-fsys",
 		.data = &fsys_cmu_info,
+	}, {
+		.compatible = "samsung,exynos7885-cmu-apm",
+		.data = &apm_cmu_info,
 	}, {
 	},
 };
